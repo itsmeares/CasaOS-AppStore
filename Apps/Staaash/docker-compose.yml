@@ -1,0 +1,108 @@
+name: staaash
+
+services:
+  staaash:
+    container_name: staaash_server
+    image: ghcr.io/itsmeares/staaash:v2.0.0
+    # The image's own command runs the database migrations, then the server.
+    environment:
+      NODE_ENV: production
+      PORT: "2113"
+      # The database has no published port, so only this app's containers reach it.
+      DATABASE_URL: postgresql://postgres:staaash@db:5432/staaash
+      UPLOAD_LOCATION: /data/files
+      STAAASH_PUBLIC_URL: ""
+    volumes:
+      - type: bind
+        source: /DATA/AppData/$AppID/library
+        target: /data/files
+    ports:
+      - target: 2113
+        published: "2113"
+        protocol: tcp
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2113/api/health/live"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  worker:
+    container_name: staaash_worker
+    image: ghcr.io/itsmeares/staaash:v2.0.0
+    command: ["node", "/worker/dist/index.js"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://postgres:staaash@db:5432/staaash
+      UPLOAD_LOCATION: /data/files
+    volumes:
+      - type: bind
+        source: /DATA/AppData/$AppID/library
+        target: /data/files
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    container_name: staaash_postgres
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: staaash
+      POSTGRES_DB: staaash
+    volumes:
+      - type: bind
+        source: /DATA/AppData/$AppID/postgres
+        target: /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d staaash"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+x-casaos:
+  id: io.github.itsmeares.staaash
+  main: staaash
+  index: /
+  port_map: "2113"
+  scheme: http
+  architectures:
+    - amd64
+    - arm64
+  author: itsmeares
+  developer: itsmeares
+  category: Productivity
+  icon: https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Staaash/icon.png
+  thumbnail: https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Staaash/thumbnail.png
+  screenshot_link:
+    - https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Staaash/screenshot-1.png
+    - https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Staaash/screenshot-2.png
+    - https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@main/Apps/Staaash/screenshot-3.png
+  title:
+    en_US: Staaash
+  tagline:
+    en_US: The drive for your homelab
+  description:
+    en_US: A drive you run yourself. Your photos, documents and music live on your own disk as normal folders, and you reach them from a browser, a desktop app that syncs folders, or a share link.
+  tips:
+    before_install:
+      en_US: |
+        After installing, open Staaash and create the owner account on the first screen.
+
+        Your files are stored as normal folders in /DATA/AppData/staaash/library, so you can back them up with any tool.
+
+        If people open Staaash through a domain name, set STAAASH_PUBLIC_URL (for example https://drive.example.com) so share links use that address.
+  website: https://staaash.org
+  repo: https://github.com/itsmeares/staaash
+  docs: https://staaash.org/docs/
+  support: https://github.com/itsmeares/staaash/issues
+  version: "2.0.0"
+  update_at: "2026-11-20"
+  release_notes:
+    en_US: First version in the ZimaOS App Store.
